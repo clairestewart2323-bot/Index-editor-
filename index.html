@@ -1,97 +1,72 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Ape Swingers Editor</title><style>
-body{margin:0;overflow:hidden;font:13px system-ui,sans-serif;background:#222;color:#ddd}
-.p{position:fixed;background:#2b2d31;padding:8px;box-sizing:border-box}#top{left:0;right:0;top:0;height:44px}#left{left:0;top:44px;bottom:0;width:200px;overflow:auto}#right{right:0;top:44px;bottom:0;width:230px}
-button{background:#44474f;color:#fff;border:0;border-radius:4px;padding:5px 9px;margin-right:4px;cursor:pointer}button.on{background:#3b82f6}input[type=number]{width:62px;background:#1c1d20;color:#fff;border:1px solid #555}
-.i{padding:2px 4px;cursor:pointer;white-space:nowrap}.i.on{background:#3b82f6}canvas{display:block}</style></head><body>
-<div id="top" class="p"></div><div id="left" class="p"></div><div id="right" class="p"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
-<script>
-const T=THREE,$=id=>document.getElementById(id);
-const scene=new T.Scene();scene.background=new T.Color(0x39404d);
-const cam=new T.PerspectiveCamera(70,innerWidth/innerHeight,.05,600);cam.position.set(0,4,9);cam.rotation.order='YXZ';cam.rotation.x=-.3;
-const r=new T.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.appendChild(r.domElement);
-scene.add(new T.HemisphereLight(0xffffff,0x445544,1),new T.GridHelper(100,100,0x666666,0x444444));
-const gizmo=new T.TransformControls(cam,r.domElement);scene.add(gizmo);
-let items=[],sel=null,assets={},fly=false,keys={},undo=[];
-const snap=o=>({o,p:o.position.clone(),r:o.rotation.clone(),s:o.scale.clone(),v:o.visible});
-gizmo.addEventListener('mouseDown',()=>undo.push(snap(sel)));gizmo.addEventListener('objectChange',()=>{sel.userData.changed=true;inspect()});
-function add(o,name,data){o.name=name;Object.assign(o.userData,data);scene.add(o);items.push(o);list();return o}
-function select(o){sel=o;o&&o.visible?gizmo.attach(o):gizmo.detach();list();inspect()}
-function list(){$('left').innerHTML='<b>Objects</b>';items.forEach(o=>{if(!o.visible)return;const d=document.createElement('div');d.className='i'+(o==sel?' on':'');d.textContent=o.name;d.onclick=()=>select(o);$('left').appendChild(d)})}
-function inspect(){const R=$('right');if(!sel){R.innerHTML='<p>Click an object.</p><p><b>Hold right mouse</b> + WASD to fly, Q/E down/up, Shift fast.</p><p>W move, E rotate, R scale, F focus, Delete, Ctrl+D copy, Ctrl+Z undo.</p>';return}
-  R.innerHTML='<b></b>';R.firstChild.textContent=sel.name;
-  for(const[k,n]of[['position','Position'],['rotation','Rotation'],['scale','Scale']]){const d=document.createElement('p');d.innerHTML=n+'<br>';
-    for(const a of'xyz'){const i=document.createElement('input');i.type='number';i.step=k=='rotation'?15:.1;const f=k=='rotation'?180/Math.PI:1;i.value=+(sel[k][a]*f).toFixed(2);
-      i.onchange=()=>{undo.push(snap(sel));sel[k][a]=(+i.value||0)/f;sel.userData.changed=true};d.appendChild(i)}R.appendChild(d)}
-  if(!sel.userData.k){const l=document.createElement('label');l.innerHTML='<input type="checkbox"> Solid (players can push off it)';l.firstChild.checked=sel.userData.solid;l.firstChild.onchange=e=>sel.userData.solid=e.target.checked;R.appendChild(l)}}
-function shape(type,color=0x8b9098){const g={box:new T.BoxGeometry(1,1,1),sphere:new T.SphereGeometry(.5,24,16),cylinder:new T.CylinderGeometry(.5,.5,1,24)}[type];return new T.Mesh(g,new T.MeshLambertMaterial({color}))}
-const front=()=>cam.position.clone().add(cam.getWorldDirection(new T.Vector3()).multiplyScalar(5));
-const b64=buf=>new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result.split(',')[1]);f.readAsDataURL(new Blob([buf]))});
-const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
-async function importFiles(files){
-  const all=[...files],main=all.find(f=>/\.(glb|gltf)$/i.test(f.name));if(!main)return status('Pick a .glb or .gltf file');
-  const manager=new T.LoadingManager();manager.setURLModifier(u=>{const f=all.find(f=>decodeURIComponent(u).endsWith(f.name));return f?URL.createObjectURL(f):u});
-  const data=await main.arrayBuffer(),glb=/\.glb$/i.test(main.name);
-  new T.GLTFLoader(manager).parse(glb?data:new TextDecoder().decode(data),'',async g=>{
-    const buf=glb?data:await new Promise(res=>new T.GLTFExporter().parse(g.scene,res,{binary:true}));
-    const id=main.name+'_'+Date.now();assets[id]={file:await b64(buf),scene:g.scene};
-    const o=add(g.scene.clone(),main.name,{asset:id,solid:true});o.position.copy(front());select(o);status('Imported '+main.name);
-  },e=>status('Could not import. For .gltf, select its .bin and pictures at the same time.'));
+
+async function loadGame() {
+  let f;
+
+  try {
+    status('Loading Ape Swingers maps...');
+
+    const gameURL = 'https://clairestewart2323-bot.github.io/ape-swingers/index.html';
+
+    const res = await fetch(gameURL, { cache: 'no-store' });
+
+    if (!res.ok) {
+      throw new Error('Could not find game: HTTP ' + res.status);
+    }
+
+    let gameCode = await res.text();
+
+    let html = gameCode
+      .replace(
+        /<script\b(?=[^>]*\bsrc=["'][^"']*peerjs[^"']*["'])[^>]*>\s*<\/script>/i,
+        ''
+      )
+      .replace(
+        /<head([^>]*)>/i,
+        '<head$1><base href="https://clairestewart2323-bot.github.io/ape-swingers/"><script>window.__editor=1;<\/script>'
+      );
+
+    f = document.createElement('iframe');
+    f.style.cssText =
+      'position:fixed;left:-10000px;width:600px;height:400px;border:0';
+
+    f.srcdoc = html;
+    document.body.appendChild(f);
+
+    let attempts = 0;
+
+    while (attempts < 300 && !f.contentWindow?.__maps) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      attempts++;
+    }
+
+    if (!f.contentWindow?.__maps) {
+      throw new Error('The game did not provide its maps.');
+    }
+
+    const mapData = f.contentWindow.__maps();
+
+    if (!mapData || !mapData.children) {
+      throw new Error('The game returned invalid map data.');
+    }
+
+    const loader = new T.ObjectLoader();
+    const g = loader.parse(mapData);
+
+    [...g.children].forEach((o, i) => {
+      const type =
+        o.geometry?.type?.replace(/(Buffer)?Geometry/, '') ||
+        (o.isGroup ? 'Group' : 'Object');
+
+      add(o, o.name || type + ' ' + i, { k: o.userData?.k });
+    });
+
+    status('Game maps loaded successfully!');
+
+  } catch (e) {
+    console.error('Map import error:', e);
+    status('Map import failed: ' + e.message);
+
+  } finally {
+    if (f) f.remove();
+  }
 }
-function remove(){if(!sel)return;undo.push(snap(sel));sel.visible=false;select(null)}
-function copy(){if(!sel)return;const d={...sel.userData};const o=sel.clone();if(d.k){d.shape=null}o.userData={};if(d.k)return status('Copy works on shapes and imported models');add(o,sel.name+' copy',d);o.position.x+=1;select(o)}
-function save(){
-  const edits=[],objects=[],used={};
-  for(const o of items){const u=o.userData,t={p:o.position.toArray(),r:[o.rotation.x,o.rotation.y,o.rotation.z],s:o.scale.toArray()};
-    if(u.k){if(u.changed||!o.visible)edits.push({k:u.k,del:!o.visible,...t})}else if(o.visible){if(u.asset)used[u.asset]=assets[u.asset].file;objects.push({asset:u.asset,shape:u.shape,solid:u.solid,name:o.name,...t})}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({edits,objects,assets:used})]));a.download='map.json';a.click();status('Saved map.json')}
-function place(o,t){o.position.fromArray(t.p);o.rotation.set(...t.r);o.scale.fromArray(t.s)}
-async function openMap(file){
-  const d=JSON.parse(await file.text());
-  for(const e of d.edits){const o=items.find(o=>o.userData.k===e.k);if(o){place(o,e);o.visible=!e.del;o.userData.changed=true}}
-  for(const id in d.assets)assets[id]={file:d.assets[id],scene:await new Promise((res,rej)=>new T.GLTFLoader().parse(bytes(d.assets[id]),'',g=>res(g.scene),rej))};
-  for(const t of d.objects){const o=t.asset?assets[t.asset].scene.clone():shape(t.shape);place(o,t);add(o,t.name,{asset:t.asset,shape:t.shape,solid:t.solid})}
-  list();status('Map opened')}
-const status=s=>$('msg').textContent=s;
-function button(name,fn){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{fn(b);b.blur()};$('top').appendChild(b);return b}
-const picker=(accept,multi,fn)=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=multi;i.onchange=()=>fn(i.files);i.click()};
-button('Import model',()=>picker('.glb,.gltf,.bin,.png,.jpg,.jpeg',true,importFiles));
-for(const s of['box','sphere','cylinder'])button('+ '+s,()=>{const o=add(shape(s),s,{shape:s,solid:true});o.position.copy(front());select(o)});
-for(const[n,m]of[['Move','translate'],['Rotate','rotate'],['Scale','scale']])button(n,()=>gizmo.setMode(m));
-for(const[n,x,z]of[['Lobby',0,4],['Forest',0,16],['Lab',-70,6],['Backrooms',280,6],['School',350,2]])button(n,()=>{cam.position.set(x,2.5,z);cam.rotation.set(-.2,0,0)});
-button('Open map',()=>picker('.json',false,f=>openMap(f[0])));button('SAVE map.json',save).className='on';
-const msg=document.createElement('span');msg.id='msg';$('top').appendChild(msg);
-addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();importFiles(e.dataTransfer.files)});
-const el=r.domElement;let down=null;el.addEventListener('contextmenu',e=>e.preventDefault());
-el.addEventListener('pointerdown',e=>{if(e.button==2){fly=true;gizmo.enabled=false;el.requestPointerLock()}else down=[e.clientX,e.clientY]});
-addEventListener('pointerup',e=>{if(e.button==2){fly=false;gizmo.enabled=true;document.exitPointerLock();return}
-  if(!down||e.target!==el||gizmo.dragging||gizmo.axis||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return;down=null;
-  const ray=new T.Raycaster();ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
-  let o=ray.intersectObjects(items.filter(o=>o.visible),true)[0]?.object;while(o&&!items.includes(o))o=o.parent;select(o||null)});
-addEventListener('mousemove',e=>{if(fly){cam.rotation.y-=e.movementX*.003;cam.rotation.x=Math.max(-1.5,Math.min(1.5,cam.rotation.x-e.movementY*.003))}});
-addEventListener('keydown',e=>{keys[e.code]=true;if(fly||e.target.tagName=='INPUT')return;
-  if(e.ctrlKey&&e.code=='KeyD'){e.preventDefault();copy()}else if(e.ctrlKey&&e.code=='KeyZ'){const u=undo.pop();if(u){u.o.position.copy(u.p);u.o.rotation.copy(u.r);u.o.scale.copy(u.s);u.o.visible=u.v;select(u.o)}}
-  else if(e.code=='KeyW')gizmo.setMode('translate');else if(e.code=='KeyE')gizmo.setMode('rotate');else if(e.code=='KeyR')gizmo.setMode('scale');
-  else if(e.code=='Delete'||e.code=='Backspace')remove();else if(e.code=='KeyF'&&sel){cam.position.copy(sel.position).add(new T.Vector3(0,2,4));cam.lookAt(sel.position)}});
-addEventListener('keyup',e=>keys[e.code]=false);
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});
-const clock=new T.Clock();r.setAnimationLoop(()=>{const s=Math.min(clock.getDelta(),.05)*(keys.ShiftLeft?20:7);
-  if(fly){cam.translateZ(((keys.KeyS?1:0)-(keys.KeyW?1:0))*s);cam.translateX(((keys.KeyD?1:0)-(keys.KeyA?1:0))*s);cam.position.y+=((keys.KeyE?1:0)-(keys.KeyQ?1:0))*s}
-  r.render(scene,cam)});
-// load the real Ape Swingers maps from index.html next to this file
-async function loadGame(){
-  try{
-    status('Loading Ape Swingers maps...');const res=await fetch('/ape-swingers/index.html',{cache:'no-store'});if(!res.ok)throw 0;
-    let html=(await res.text()).replace(/<script src="[^"]*peerjs[^"]*"><\/script>/,'').replace('<head>','<head><script>window.__editor=1<\/script>')
-      .replace('const clock=new T.Clock();\nrenderer','window.__maps=()=>{const g=new T.Group();scene.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&!o.material.isShaderMaterial).forEach(o=>{const c=o.clone();c.visible=true;c.userData={k:mapKey(o)};g.add(c)});return g.toJSON()};\nconst clock=new T.Clock();\nrenderer');
-    const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-900px;width:600px;height:400px';f.srcdoc=html;document.body.appendChild(f);
-    for(let i=0;i<100&&!f.contentWindow?.__maps;i++)await new Promise(res=>setTimeout(res,300));
-    const g=new T.ObjectLoader().parse(f.contentWindow.__maps());f.remove();
-    [...g.children].forEach((o,i)=>add(o,(o.geometry.type.replace(/(Buffer)?Geometry/,''))+' '+i,{k:o.userData.k}));status('Game maps loaded');
-  }catch(e){status('Could not load the game. Check the ape-swingers game site is live.')}
-}
-inspect();loadGame();
-</script></body></html>
