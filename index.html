@@ -52,8 +52,7 @@ const gizmo=new T.TransformControls(cam,r.domElement);
 scene.add(gizmo);
 
 let items=[],sel=null,assets={},fly=false,keys={},undo=[];
-let cosmeticDisplay=null;
-let gameFrame=null;
+let gameCode='',gameFrame=null,cosmeticDisplay=null;
 
 const snap=o=>({
  o,p:o.position.clone(),r:o.rotation.clone(),
@@ -159,11 +158,13 @@ function textMesh(text,color='#ffd23f',type='3d'){
 
 function refreshText(o){
  if(o.userData.text==null)return;
+
  const fresh=textMesh(
   o.userData.text,
   o.userData.textColor||'#ffd23f',
   o.userData.textType||'3d'
  );
+
  if(o.material){
   if(o.material.map)o.material.map.dispose();
   o.material.dispose();
@@ -444,7 +445,7 @@ async function openMap(file){
   }
  }
 
- for(const id in d.assets||{}){
+ for(const id in d.assets||[]){
   assets[id]={
    file:d.assets[id],
    scene:await new Promise((res,rej)=>
@@ -477,59 +478,22 @@ async function openMap(file){
 }
 
 const status=s=>$('msg').textContent=s;
-let gameCode='';
 
-function codeEditor(){
- if(!gameCode)return status('Game code not loaded yet');
-
- const box=document.createElement('div');
- box.style.cssText='position:fixed;inset:50px 20px 20px;background:#1c1d20;z-index:9;padding:8px;display:flex;flex-direction:column';
-
- const t=document.createElement('textarea');
- t.value=gameCode;
- t.spellcheck=false;
- t.style.cssText='flex:1;background:#111;color:#cfe;font:12px monospace;white-space:pre';
-
- const bar=document.createElement('div');
- const mk=(n,f)=>{
-  const b=document.createElement('button');
-  b.textContent=n;
-  b.onclick=f;
-  bar.appendChild(b);
- };
-
- mk('Download index.html',()=>{
-  gameCode=t.value;
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([t.value],{type:'text/html'}));
-  a.download='index.html';
-  a.click();
- });
-
- mk('Close',()=>{
-  gameCode=t.value;
-  box.remove();
- });
-
- box.append(bar,t);
- document.body.appendChild(box);
-}
-
-/* COSMETICS PREVIEW */
+/* COSMETICS DISPLAY */
 
 function clearCosmetics(){
  if(!cosmeticDisplay)return;
+
  scene.remove(cosmeticDisplay);
+
  cosmeticDisplay.traverse(o=>{
   if(o.geometry)o.geometry.dispose();
   if(o.material){
    const materials=Array.isArray(o.material)?o.material:[o.material];
-   materials.forEach(m=>{
-    if(m.map)m.map.dispose();
-    m.dispose();
-   });
+   materials.forEach(m=>m.dispose());
   }
  });
+
  cosmeticDisplay=null;
 }
 
@@ -537,6 +501,7 @@ function cosmeticLabel(text,x,z){
  const c=document.createElement('canvas');
  c.width=512;
  c.height=100;
+
  const g=c.getContext('2d');
  g.fillStyle='#ffd23f';
  g.font='bold 48px sans-serif';
@@ -550,7 +515,8 @@ function cosmeticLabel(text,x,z){
    depthTest:false
   })
  );
- sprite.position.set(x,2.4,z);
+
+ sprite.position.set(x,2.5,z);
  sprite.scale.set(3,0.6,1);
  cosmeticDisplay.add(sprite);
 }
@@ -558,15 +524,18 @@ function cosmeticLabel(text,x,z){
 function buildCosmetics(){
  clearCosmetics();
 
- if(!gameFrame||!gameFrame.contentWindow){
+ if(!gameFrame?.contentWindow){
   status('Game has not loaded yet');
-  return;
+  return false;
  }
 
  const gw=gameFrame.contentWindow;
- if(typeof gw.ape!=='function'||typeof gw.dress!=='function'||typeof gw.extras!=='function'){
-  status('Could not access the game cosmetic functions');
-  return;
+
+ if(typeof gw.ape!=='function'||
+    typeof gw.dress!=='function'||
+    typeof gw.shopHats!=='function'){
+  status('Game cosmetic functions are not ready');
+  return false;
  }
 
  cosmeticDisplay=new T.Group();
@@ -576,10 +545,14 @@ function buildCosmetics(){
 
  function makePreview(fur,hat,face,x,z){
   const a=gw.ape();
-  gw.extras(a);
+
+  // Build the special shop hats before applying the selected hat.
+  gw.shopHats(a);
   gw.dress(a,{fur,hat,face});
 
   const model=a.g.clone(true);
+
+  // Remove the temporary ape from the hidden game's scene.
   if(a.g.parent)a.g.parent.remove(a.g);
 
   model.position.set(x,0,z);
@@ -588,38 +561,43 @@ function buildCosmetics(){
  }
 
  const furNames=[
-  'Grey','Black','White','Blue','Pink','Green',
-  'Purple','Red','Gold','Turquoise'
+  'Grey Fur','Black Fur','White Fur',
+  'Blue Fur','Pink Fur','Green Fur'
  ];
 
  cosmeticLabel('FUR COLOURS',0,-4);
+
  furNames.forEach((name,i)=>{
-  const x=(i-4.5)*2.5;
+  const x=(i-2.5)*3;
   makePreview(i,0,0,x,-4);
   cosmeticLabel(name,x,-6);
  });
 
  const hatNames=[
   'No Hat','Crown','Top Hat','Cap','Halo','Party Hat',
-  'Headphones','Owner Crown','Viking','Chef','Cat Ears','Horns'
+  'Headphones','Viking','Chef','Cat Ears','Horns'
  ];
 
  cosmeticLabel('HATS',0,-13);
+
  hatNames.forEach((name,i)=>{
-  const x=(i-5.5)*2.1;
+  const x=(i-5)*2.3;
   makePreview(0,i,0,x,-13);
   cosmeticLabel(name,x,-15);
  });
 
- const faceNames=['No Glasses','Shades','Pink Glasses'];
+ const faceNames=['No Glasses','Dark Shades','Pink Glasses'];
+
  cosmeticLabel('GLASSES',0,-22);
+
  faceNames.forEach((name,i)=>{
   const x=(i-1)*4;
   makePreview(0,0,i,x,-22);
   cosmeticLabel(name,x,-24);
  });
 
- status('Cosmetics displayed below the map');
+ status('Cosmetics loaded below the map');
+ return true;
 }
 
 function button(name,fn){
@@ -680,11 +658,10 @@ button('+ Screen Text',()=>createText('screen'));
 
 button('View Cosmetics',()=>{
  if(!cosmeticDisplay){
-  status('Load the map first, then click View Cosmetics again');
+  status('Cosmetics are still loading');
   return;
  }
  cam.position.set(0,-13,-1);
- cam.rotation.set(0,0,0);
  cam.lookAt(0,-17,-14);
 });
 
@@ -692,6 +669,42 @@ button('Show Map',()=>{
  cam.position.set(0,4,9);
  cam.rotation.set(-.3,0,0);
 });
+
+function codeEditor(){
+ if(!gameCode)return status('Game code not loaded yet');
+
+ const box=document.createElement('div');
+ box.style.cssText='position:fixed;inset:50px 20px 20px;background:#1c1d20;z-index:9;padding:8px;display:flex;flex-direction:column';
+
+ const t=document.createElement('textarea');
+ t.value=gameCode;
+ t.spellcheck=false;
+ t.style.cssText='flex:1;background:#111;color:#cfe;font:12px monospace;white-space:pre';
+
+ const bar=document.createElement('div');
+ const mk=(n,f)=>{
+  const b=document.createElement('button');
+  b.textContent=n;
+  b.onclick=f;
+  bar.appendChild(b);
+ };
+
+ mk('Download index.html',()=>{
+  gameCode=t.value;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([t.value],{type:'text/html'}));
+  a.download='index.html';
+  a.click();
+ });
+
+ mk('Close',()=>{
+  gameCode=t.value;
+  box.remove();
+ });
+
+ box.append(bar,t);
+ document.body.appendChild(box);
+}
 
 button('Game code',codeEditor);
 button('Open map',()=>picker('.json',false,f=>openMap(f[0])));
@@ -709,6 +722,7 @@ addEventListener('drop',e=>{
 
 const el=r.domElement;
 let down=null;
+
 el.addEventListener('contextmenu',e=>e.preventDefault());
 
 el.addEventListener('pointerdown',e=>{
@@ -807,6 +821,7 @@ async function loadGame(){
 
   const gameURL='https://clairestewart2323-bot.github.io/ape-swingers/index.html';
   const res=await fetch(gameURL,{cache:'no-store'});
+
   if(!res.ok)throw new Error('Could not find game: HTTP '+res.status);
 
   gameCode=await res.text();
@@ -833,10 +848,30 @@ async function loadGame(){
    add(o,o.name||o.geometry?.type?.replace(/(Buffer)?Geometry/,'')+' '+i,{k:o.userData.k})
   );
 
-  status('Game maps loaded. Click View Cosmetics to see the display.');
+  // Wait for the game's cosmetic upgrade functions to finish loading.
+  let ready=false;
+
+  for(let i=0;i<50;i++){
+   const w=f.contentWindow;
+   if(typeof w.ape==='function'&&
+      typeof w.dress==='function'&&
+      typeof w.shopHats==='function'){
+    ready=true;
+    break;
+   }
+   await new Promise(res=>setTimeout(res,200));
+  }
+
+  if(!ready)
+   throw new Error('Game cosmetic functions did not load');
+
+  if(!buildCosmetics())
+   throw new Error('Could not build cosmetic previews');
+
+  status('Game maps and cosmetics loaded!');
  }catch(e){
   console.error(e);
-  status('Could not load the game: '+e.message);
+  status('Loading error: '+e.message);
  }
 }
 
